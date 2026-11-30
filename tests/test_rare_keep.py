@@ -67,13 +67,17 @@ class TestRareKeep(unittest.TestCase):
         """Hands the exact river solve calls 100%, which the rules' value-only range folded: BB 3bet v BTN, 100bb,
         Jc5c4s 8c Ts checked through, BB leads the pot (5% of its range): JdKs calls (+26.4 bb, 6.3 over its next);
         the same pot, TsJd6d 3h 9h, BB checks and BTN bets 2x pot (4%): TcQc calls (+2.1); 5-handed CO v BB,
-        5s5c6d 6s Ks checked through, BB jams (2-6%): 5dAc calls (+19.4)."""
+        5s5c6d 6s Ks checked through, BB jams (2-6%): 5dAc calls (+19.4). That last one's rules' range calls it too since
+        CO vs BB's turn files (2026-11-29: the turn answered from the stored file, other ranges reach the river; on the
+        blind entries before them it folded), so only the kept range and its call are checked there."""
         self.keeps(hand(BB3_BTN, "Jc5c4s8cTs", "BTN", "JdKs", XX("BB", "BTN"), XX("BB", "BTN"),
                         [R("BB", "bet", 22.5)]), "call", "fold")
         self.keeps(hand(BB3_BTN, "TsJd6d3h9h", "BB", "TcQc", XX("BB", "BTN"), XX("BB", "BTN"),
                         [X("BB"), R("BTN", "bet", 45.0)]), "call", "fold")
-        self.keeps(hand(CO_BB5, "5s5c6d6sKs", "CO", "5dAc", XX("BB", "CO"), XX("BB", "CO"), [R("BB", "all-in")],
-                        players=5), "call", "fold")
+        res = self.answer(hand(CO_BB5, "5s5c6d6sKs", "CO", "5dAc", XX("BB", "CO"), XX("BB", "CO"), [R("BB", "all-in")],
+                               players=5))
+        self.kept(res)
+        self.assertTrue(res["recommended"].startswith("call"), res["recommended"])
 
     def test_value_raise(self):
         """SB v BB, 100bb, Qc5h8c Js 3c checked through, SB leads 2x pot (2-6% of its range): BB's 2c4c raises (the
