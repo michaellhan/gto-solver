@@ -54,6 +54,14 @@ def without_spots(lib, ids):
     return fl.FlopLibrary(lambda p: raw if p == "index.json" else lib._fetch(p))
 
 
+def without_depths(lib):
+    """The shipped library without its 40bb and 50bb spots (built 2026-11-29): a pot at another depth or of another
+    game reads a 100bb spot on this index as it did before those, where one of them comes first now. (near_spot's
+    cache, flop_approx._NEAR, isn't keyed by the library: clear it on switching.)"""
+    return without_spots(lib, {s["id"] for s in lib.index()["spots"]
+                               if (s.get("game") or {}).get("stack") in (40.0, 50.0)})
+
+
 class _Lib(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -402,20 +410,39 @@ class TestNearSpot(_Lib):
 
     def test_depths(self):
         """Another stack depth: the same spot at 100bb where the stack-to-pot ratio is within NEAR_SPR of its own and
-        at least NEAR_MIN_SPR; none at 30bb or 250bb, nor in a 3bet pot at 60bb (SPR 2.4) or 200bb (ratio 2.11)."""
+        at least NEAR_MIN_SPR; none at 30bb or 250bb, nor in a 3bet pot at 60bb (SPR 2.4) or 200bb (ratio 2.11) (on the
+        index without the 40bb and 50bb spots). With them, 40bb's own spot answers 40bb, and 30bb and 60bb read it
+        (its stack-to-pot ratio, 6.8, nearer theirs, 5.0 and 10.5, than 100bb's 17.7); 150-250bb and the 3bet pots as
+        before (40bb's 3bet pots under NEAR_MIN_SPR)."""
         srp, bb3 = "UTG:f,HJ:f,CO:f,BTN:r2.5,SB:f,BB:c", "UTG:f,HJ:f,CO:f,BTN:r2.5,SB:f,BB:r10,BTN:c"
         cases = {(srp, 30): None, (srp, 40): "srp_btn_bb", (srp, 60): "srp_btn_bb", (srp, 150): "srp_btn_bb",
                  (srp, 200): "srp_btn_bb", (srp, 250): None, (bb3, 60): None, (bb3, 80): "3bp_bb_btn",
                  (bb3, 175): "3bp_bb_btn", (bb3, 200): None}
+        lib = without_depths(self.lib)
+        fa._NEAR.clear()
         for (line, depth), sid in cases.items():
             st = fl.spot_setup(line, 6, depth)
-            self.assertIsNone(self.lib.spot(fl.range_fp(st["full0"]), fl.range_fp(st["full1"]), st["pot"], st["stack"]))
+            self.assertIsNone(lib.spot(fl.range_fp(st["full0"]), fl.range_fp(st["full1"]), st["pot"], st["stack"]))
+            sp = fa.near_spot(lib, st["full0"], st["full1"], st["pot"], st["stack"])
+            self.assertEqual(sp and sp["id"], sid, (line, depth))
+        fa._NEAR.clear()
+        if not self.has_spot("srp_btn_bb_40bb"):
+            return
+        st = fl.spot_setup(srp, 6, 40)
+        self.assertEqual(self.lib.spot(fl.range_fp(st["full0"]), fl.range_fp(st["full1"]), st["pot"],
+                                       st["stack"])["id"], "srp_btn_bb_40bb")
+        cases.update({(srp, 30): "srp_btn_bb_40bb", (srp, 60): "srp_btn_bb_40bb"})
+        del cases[(srp, 40)]
+        for (line, depth), sid in cases.items():
+            st = fl.spot_setup(line, 6, depth)
             sp = fa.near_spot(self.lib, st["full0"], st["full1"], st["pot"], st["stack"])
             self.assertEqual(sp and sp["id"], sid, (line, depth))
+        fa._NEAR.clear()
 
     def test_instant_depth(self):
         """80bb: the BB first to act on a flop BTN vs BB stores reads its 100bb entry (the depth named); the BTN after
-        a check too."""
+        a check too. 30bb: nothing on the index without the 40bb spots; with them, 40bb's BTN vs BB (its flops most
+        like this one, the depth named)."""
         line = "UTG:f,HJ:f,CO:f,BTN:r2.5,SB:f,BB:c"
         sp = next(s for s in self.lib.index()["spots"] if s["id"] == "srp_btn_bb")
         hand = {"players": 6, "stack": 80, "preflop": parse_actions(line), "board": BOARD, "turn": [], "river": []}
@@ -431,7 +458,18 @@ class TestNearSpot(_Lib):
             names, mix = self.expected(BOARD, hole, path, spot=sp)
             self.assertEqual([a["action"] for a in res["actions"]], names)
             self.assertTrue(np.allclose([a["freq"] for a in res["actions"]], mix, atol=0.0006))
-        self.assertIsNone(adv.instant(dict(hand, stack=30, hero="BB", hole="Qh9h", flop=[])))
+        fa._NEAR.clear()
+        short = dict(hand, stack=30, hero="BB", hole="Qh9h", flop=[])
+        self.assertIsNone(advisor(without_depths(self.lib)).instant(short))
+        fa._NEAR.clear()
+        if self.has_spot("srp_btn_bb_40bb"):
+            with mock.patch.object(A, "solve", side_effect=AssertionError("solved")):
+                res = adv.instant(short)
+            self.assertEqual(res["approximate"]["source"], "near")
+            label = res["approximate"]["label"]
+            self.assertIn("the library's BTN vs BB single-raised pot, 40bb on the most similar flops", label)
+            self.assertIn("solved deeper (a stack-to-pot ratio of 6.8, this pot's 5.0)", label)
+            fa._NEAR.clear()
 
     def test_none_without_one(self):
         """A pot no spot covers: no approximate answer."""
@@ -831,9 +869,11 @@ class TestOtherDepth(_Lib):
                  ("UTG:r2.5,HJ:r7.5,CO:f,BTN:f,SB:f,BB:f,UTG:c", 150, None),        # (a 3bet pot, 60% held)
                  ("UTG:f,HJ:f,CO:r2.5,BTN:c,SB:f,BB:f", 100, None),                 # (100bb: 80% held, as before)
                  ("UTG:f,HJ:f,CO:f,BTN:r2.5,SB:c,BB:f", 75, "srp_btn_bb")]          # (BTN vs BB's tier 3 first)
+        lib = without_depths(self.lib)       # (with the 40bb spots, SB vs BB at 50bb reads 40bb's: below)
+        fa._NEAR.clear()
         for line, depth, sid in cases:
             st = fl.spot_setup(line, 6, depth)
-            args = (self.lib, st["full0"], st["full1"], st["pot"], st["stack"])
+            args = (lib, st["full0"], st["full1"], st["pot"], st["stack"])
             ag = fa.spot_aggressor({"seats": [st["oop"], st["ip"]], "line": line})
             sp = fa.near_spot(*args, aggr=ag)
             self.assertEqual(sp and sp["id"], sid, (line, depth))
@@ -852,6 +892,13 @@ class TestOtherDepth(_Lib):
             self.assertGreaterEqual(rows[sid]["cover"], fa.NEAR_DEPTH_COVER, line)
             self.assertLessEqual(rows[sid]["dist"], fa.NEAR_DEPTH_DIST, line)
             self.assertFalse(fa.near_fill(*args, aggr=ag), line)       # (the hands held alone: no class average)
+        fa._NEAR.clear()
+        if self.has_spot("srp_sb_bb_40bb"):    # (40bb's SB vs BB: ranges nearer, a stack-to-pot ratio of 6.2 to 7.8)
+            st = fl.spot_setup("UTG:f,HJ:f,CO:f,BTN:f,SB:r3,BB:c", 6, 50)
+            ag = fa.spot_aggressor({"seats": [st["oop"], st["ip"]], "line": "UTG:f,HJ:f,CO:f,BTN:f,SB:r3,BB:c"})
+            self.assertEqual(fa.near_spot(self.lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=ag)["id"],
+                             "srp_sb_bb_40bb")
+            fa._NEAR.clear()
             fa._NEAR.clear()
             with mock.patch.object(fa, "NEAR_DEPTH_COVER", fa.NEAR_COVER):
                 self.assertIsNone(fa.near_spot(*args, aggr=ag), line)
@@ -920,16 +967,24 @@ class TestOtherGame(_Lib):
     aggr), within NEAR_POT_DIST; raises named by their size in bb are matched across pots (flop_approx.norm_name)."""
 
     def test_which_spot(self):
+        """The straddler calling the BTN's raise: BTN vs BB (100bb's on the index without the 40bb spots; with them
+        40bb's, its stack-to-pot ratio 6.8 to this pot's 8.3 where 100bb's is 17.7, its ranges about as near)."""
         st = fl.spot_setup(STRADDLE_BTN, 6, straddle=True)
         self.assertEqual((st["oop"], st["ip"]), ("UTG", "BTN"))
-        sp = fa.near_spot(self.lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=1)
-        self.assertEqual(sp and sp["id"], "srp_btn_bb")
-        for aggr in (None, 0):          # (the raiser not known, or out of position: no other pot's spot)
-            self.assertIsNone(fa.near_spot(self.lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=aggr))
-        rows = {r["id"]: r for r in fa.near_candidates(self.lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=1)}
-        self.assertIsNone(rows["srp_btn_bb"]["why"])
-        self.assertEqual(rows["srp_sb_bb"]["why"], "pot")              # (the SB raised there: out of position)
-        self.assertEqual(rows["3bp_bb_btn"]["why"], "pot")
+        fa._NEAR.clear()
+        for lib, sid in ((without_depths(self.lib), "srp_btn_bb"), (self.lib, "srp_btn_bb_40bb")):
+            if not any(s["id"] == sid for s in lib.index()["spots"]):
+                continue
+            sp = fa.near_spot(lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=1)
+            self.assertEqual(sp and sp["id"], sid)
+            for aggr in (None, 0):          # (the raiser not known, or out of position: no other pot's spot)
+                self.assertIsNone(fa.near_spot(lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=aggr))
+            rows = {r["id"]: r for r in fa.near_candidates(lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=1)}
+            self.assertIsNone(rows["srp_btn_bb"]["why"])
+            self.assertIsNone(rows[sid]["why"])
+            self.assertEqual(rows["srp_sb_bb"]["why"], "pot")              # (the SB raised there: out of position)
+            self.assertEqual(rows["3bp_bb_btn"]["why"], "pot")
+            fa._NEAR.clear()
         # 6-max 100bb's own lines are as they were: a squeeze pot isn't read off a 3bet pot of another size
         sq = fl.spot_setup("UTG:f,HJ:f,CO:f,BTN:r2.5,SB:r10,BB:c,BTN:f")
         self.assertIsNone(fa.near_spot(self.lib, sq["full0"], sq["full1"], sq["pot"], sq["stack"], aggr=0))
@@ -961,18 +1016,37 @@ class TestOtherGame(_Lib):
                  ("UTG:r2.5,HJ:f,CO:f,BTN:c,SB:f,BB:f", 6, {"ante": 0.125}, None, None),
                  ("UTG:f,HJ:f,CO:r2.5,BTN:r7.5,SB:f,BB:c,CO:f", 6, {}, None, None),
                  ("SB:r3,BB:r10,SB:c", 2, {}, None, None)]
-        hu = without_spots(self.lib, {"srp_sb_bb_2max"})
-        for line, n, game, sid, tier in cases:
+        base = without_depths(self.lib)      # (the 40bb spots read three of these first: below)
+        hu = without_spots(base, {"srp_sb_bb_2max"})
+        fa._NEAR.clear()
+
+        def check(lib, line, n, game, sid, tier):
             st = fl.spot_setup(line, n, **game)
             last = [t.split(":")[0] for t in line.split(",") if t.split(":")[1].startswith("r")][-1]
             aggr = (st["oop"], st["ip"]).index(last)
-            lib = hu if (line, n) == ("SB:r3,BB:c", 2) else self.lib
             sp = fa.near_spot(lib, st["full0"], st["full1"], st["pot"], st["stack"], aggr=aggr)
             self.assertEqual(sp and sp["id"], sid, line)
             if sid is not None:
                 rows = {r["id"]: r for r in fa.near_candidates(lib, st["full0"], st["full1"], st["pot"],
                                                                st["stack"], aggr=aggr)}
                 self.assertEqual(rows[sid]["tier"], tier, line)
+            return st
+        for line, n, game, sid, tier in cases:
+            st = check(hu if (line, n) == ("SB:r3,BB:c", 2) else base, line, n, game, sid, tier)
+        fa._NEAR.clear()
+        # with the 40bb spots: the straddler's call of the BB's raise off 40bb's SB vs BB (a stack-to-pot ratio of 6.2
+        # to its 9.0, 100bb's 16.2; nearer ranges), the 50bb ante's BB defending the CO and the 75bb ante's SB vs BB off
+        # 40bb's BTN and SB vs BB (6.8 to 7.6, 6.2 to 10.6: tier 0, a pot of the same stack-to-pot band; the 75bb pot
+        # nothing before); the rest as above
+        if self.has_spot("srp_sb_bb_40bb") and self.has_spot("srp_btn_bb_40bb"):
+            for line, n, game, sid, tier in (
+                    ("HJ:f,CO:f,BTN:f,SB:f,BB:r5,UTG:c", 6, {"straddle": True}, "srp_sb_bb_40bb", 1),
+                    ("UTG:f,HJ:f,CO:r2.5,BTN:f,SB:f,BB:c", 6, {"ante": 0.125, "stack": 50}, "srp_btn_bb_40bb", 0),
+                    ("UTG:f,HJ:f,CO:f,BTN:f,SB:r3,BB:c", 6, {"ante": 0.125, "stack": 75}, "srp_sb_bb_40bb", 0),
+                    ("UTG:f,HJ:f,CO:f,BTN:f,SB:r3,BB:c", 6, {"ante": 0.125}, "srp_sb_bb", 1),
+                    (STRADDLE_SB, 6, {"straddle": True}, "srp_sb_bb", 3)):
+                check(self.lib, line, n, game, sid, tier)
+            fa._NEAR.clear()
         hu_pot = fl.spot_setup("SB:r3,BB:c", 2)
         fa._NEAR.clear()
         if self.has_spot("srp_sb_bb_2max"):         # (dropped until rebuilt when the charts change its ranges)
@@ -1075,13 +1149,22 @@ class TestOtherGame(_Lib):
 
     def test_instant(self):
         """The straddler first to act: the entry of the flop in BTN vs BB, another game's pot named; the BTN's c-bet
-        check-raised: the entry's node facing its raise (named in bb at its own pot)."""
+        check-raised: the entry's node facing its raise (named in bb at its own pot). (100bb's BTN vs BB, on the index
+        without the 40bb spots; with them 40bb's, named the same way.)"""
         sp = next(s for s in self.lib.index()["spots"] if s["id"] == "srp_btn_bb")
         board = "KhJd5c"
         self.assertIn(fl.cards_str(fl.canonical(parse_cards(board))[0]), sp["flops"])
         hand = {"players": 6, "stack": 100, "straddle": True, "preflop": parse_actions(STRADDLE_BTN), "board": board,
                 "turn": [], "river": []}
-        adv = advisor()
+        fa._NEAR.clear()
+        if self.has_spot("srp_btn_bb_40bb"):
+            with mock.patch.object(A, "solve", side_effect=AssertionError("solved")):
+                res = advisor().instant(dict(hand, hero="UTG", hole="Qh9h", flop=[]))
+            self.assertIn("in the library's BTN vs BB single-raised pot, 40bb, another game's pot (5.5 bb, a "
+                          "stack-to-pot ratio of 6.8; this one 11.5 bb, 8.3)", res["approximate"]["label"])
+            fa._NEAR.clear()
+        base = without_depths(self.lib)
+        adv = advisor(base)
         with mock.patch.object(A, "solve", side_effect=AssertionError("solved")):
             res = adv.instant(dict(hand, hero="UTG", hole="Qh9h", flop=[]))
         label = res["approximate"]["label"]
@@ -1094,7 +1177,7 @@ class TestOtherGame(_Lib):
         e = self.lib.entry(sp, fl.cards_str(fl.canonical(parse_cards(board))[0]))
         nd = next(nd for nd in e["nodes"] if nd["path"] == ["check", "bet 33%"])
         st = fl.spot_setup(STRADDLE_BTN, 6, straddle=True)
-        sol = fa.approx_solution(self.lib, st["full0"], st["full1"], parse_cards(board), st["full0"], st["full1"],
+        sol = fa.approx_solution(base, st["full0"], st["full1"], parse_cards(board), st["full0"], st["full1"],
                                  st["pot"], st["stack"], fl.library_config(st["pot"], st["stack"]), aggr=1)
         node = fa.node_norm(sol.root, nd["path"])
         self.assertIn(id(node), sol.stored)
@@ -1102,3 +1185,4 @@ class TestOtherGame(_Lib):
         self.assertNotIn(raise_here, nd["names"])                      # (another size in bb)
         self.assertEqual([fa.norm_name(x) for x in node.names], [fa.norm_name(x) for x in nd["names"]])
         self.assertEqual(fa.norm_name("bet 33%"), "bet 33%")
+        fa._NEAR.clear()

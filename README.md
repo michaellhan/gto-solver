@@ -2366,12 +2366,12 @@ identical trees and ranges (BTN open vs BB call, K72r runouts):
   UTG, 0.80), 0.36 (the BTN's of the CO off the CO's of the HJ, 0.77): hence `NEAR_COVER`. Ranking the candidates
   by cover before distance would read HJ vs BB off CO vs BB (0.095 against 0.269) and pick the same spot for every
   pot met; distance alone was kept.
-* **Another stack depth** (`flop_approx.near_spot`, `NEAR_SPR`, `NEAR_MIN_SPR`). The library's spots are 100bb deep
-  (the 40bb and 200bb formats aren't built), so a flop at 40, 80 or 200bb was solved live with nothing shown
+* **Another stack depth** (`flop_approx.near_spot`, `NEAR_SPR`, `NEAR_MIN_SPR`). The library's spots were 100bb deep
+  (40bb's and 50bb's own are built since 2026-11-29, Other games; 200bb's aren't), so a flop at 40, 80 or 200bb was solved live with nothing shown
   meanwhile. Now the same spot at 100bb answers it at once, marked approximate (or the spot whose ranges are
   nearest, as above): a spot of the same pot covering both ranges by 90% as above, whose stack-to-pot ratio is within
   0.35-2.05x this pot's (`NEAR_SPR`), where this pot's is at least 3 (`NEAR_MIN_SPR`); a spot of the hand's own
-  depth, once one is built, comes first. Single-raised pots are read from about 37bb to 202bb deep (BTN vs BB), 3bet
+  depth comes first (40bb's and 50bb's: their own entries, not approximate). Single-raised pots are read from about 37bb to 202bb deep (BTN vs BB), 3bet
   pots from 57-72bb (an SPR of 3) to about 185bb where the 100bb spot's ranges still cover the deeper ones (the BB's
   3bet of the BTN; the in-position 3bets' ranges move sooner: the BTN's of the CO to 118bb). The tree is the hand's
   own, built at its stack, so a decision the entry stores with other actions (an all-in where the 100bb entry bets)
@@ -2445,6 +2445,24 @@ identical trees and ranges (BTN open vs BB call, K72r runouts):
   above) and 13.5% too far apart (8-max: 20.0% and 16.7%), at 150-175bb 7.6-13.8% too far apart. Those flops are
   solved live at Fast in under a second in the browser (`scripts/bench_browser.mjs`, one thread: flop-50bb-3bp 0.29
   s, flop-200bb-3bp 0.66 s, flop-200bb-co-btn 0.81 s); builds that would precompute them: Next for other games.
+
+  The 40bb and 50bb spots (2026-11-29, Other games): a hand at 40bb reads its depth's own entries and turn files, at
+  once and not approximate, and a hand near it (30-60bb) the 40bb spot ahead of the 100bb one where the depth's charts
+  are nearer its ranges (`near_spot` ranks the spots inside the gates by the ranges' distance); the 50bb spots are 3bet
+  pots. EV given up against the depth's own Accurate solve of the flop (natively, 300 iterations, each solve made an
+  entry; % of the pot, mean over twelve stored flops for BTN vs BB and four for SB vs BB; the 100bb entry / the 40bb
+  entry, the one read in bold): BTN vs BB 0.332 / **0.195** at 30bb, 0.246 / **0.117** at 45bb, 0.216 / **0.156** at
+  50bb, 0.190 / **0.179** at 55bb, 0.180 / **0.216** at 60bb, **0.172** / 0.234 at 65bb, **0.166** / 0.255 at 70bb;
+  SB vs BB 0.738 / **0.322** at 30bb, 0.709 / **0.164** at 45bb, 0.546 / **0.190** at 50bb, 0.469 / **0.269** at 55bb,
+  **0.339** / 0.310 at 60bb, **0.314** / 0.330 at 65bb, **0.290** / 0.346 at 70bb. So up to 55bb the 40bb entry gives
+  up a third to two thirds of what the 100bb one did (most of the 100bb entry's misses: the decisions it stores with
+  other actions, a tenth to a half of them at 30-50bb); around 60bb the pick is a toss-up either way (BTN vs BB reads
+  the 40bb spot, 0.036% of the pot more than the 100bb one; SB vs BB the 100bb spot, 0.029 more), left as it is.
+  `scripts/instant_coverage.py` (a 12-turn profile), before -> after: at 40bb heads-up flop decisions from a stored
+  entry 0 -> 28.9%, 67.0 -> 82.4% with the approximate reads, turn decisions from a stored turn 0 -> 17.5%; every
+  decision at once 73.8 -> 78.7% precomputed, 94.5 -> 95.5% with the reads (a turn after a stored flop has no live
+  flop solve to read off, so turns with the reads 95.1 -> 86.3%, as on the heads-up open's every flop); at 50bb flops
+  with the reads 73.1 -> 87.7% (2.3% stored), every decision 95.4 -> 97.0%; at 60bb 76.0 -> 78.9% and 95.8 -> 96.1%.
 * **Another table size** (`flop_approx.near_exact`, `NEAR_EXACT_COVER`, `NEAR_EXACT_TABLE_COVER`, `NEAR_EXACT_DIST`,
   `NEAR_EXACT_TABLE_DIST`, `NEAR_TABLE_COVER`). The library's spots
   are 6-max's, so an 8- or 9-max flop was read approximately off the nearest spot (above: no EVs, until its own solve
@@ -3863,8 +3881,11 @@ The commonest flop decisions come from solves made offline (`gto/flop_library.py
   (`spot_setup(line, players, stack, ante, straddle)`: that game's charts, see Preflop), so the advisor finds it by
   the same key (the two ranges, pot and stack) and the page fetches it by its id (`srp_btn_bb_40bb`, "BTN vs BB,
   40bb"). The index carries its game (`"game": {"players", "stack", "ante", "straddle"}`), and Study, the drills
-  and the flop reports play its hands in that game. Listed: BTN, CO, HJ, UTG and SB vs BB and BB vs BTN's 3bet pot
-  at 40bb and 200bb, and heads-up at 100bb the small blind's (the button's) 3bb open called by the big blind
+  and the flop reports play its hands in that game. Listed: at 40bb BTN, CO, HJ, UTG and SB vs BB and six 3bet pots
+  (the BB's and the SB's of the BTN and the CO, the BTN's of the CO, the BB's of the SB); at 50bb those six 3bet pots
+  (its single-raised pots read off 40bb's and 100bb's); at 200bb the five single-raised pots against the BB, the
+  BB's and the SB's 3bet of the BTN, the BTN's of the CO and three flatted opens (the HJ's by the CO, the CO's and the
+  UTG's by the BTN); and heads-up at 100bb the small blind's (the button's) 3bb open called by the big blind
   (`srp_sb_bb_2max`, "SB vs BB single-raised pot, heads-up", on every flop: the heads-up charts' ranges, wider than
   6-max SB vs BB's, about half of heads-up flop decisions) and its limp the big blind checks (`lp_sb_bb_2max`, "SB
   vs BB limped pot, heads-up", on 552 flops: pot 2, 99 behind, 38.8% of heads-up flop decisions; its base spot,
@@ -3880,7 +3901,14 @@ The commonest flop decisions come from solves made offline (`gto/flop_library.py
   1,755. The limped pot on its 552 flops with turn
   files, built 2026-11-17 to 19 on the same charts (`--fresh`, two processes, briefly three): 4.83 MB of entries,
   13.26 MB of turn files; 409 iterations an entry on average, 0.119% of the pot from equilibrium, 0.150% at worst
-  (none over), ~5-6 min an entry (~50 process-hours over 32 hours).
+  (none over), ~5-6 min an entry (~50 process-hours over 32 hours). The 40bb and 50bb spots on 552 flops each with
+  turn files, built 2026-11-21 to 25 (one-shot stages d40 and d50, one or two processes beside the other builds;
+  landed 2026-11-29): 40bb's eleven 6,072 entries, 220 iterations an entry on average, 0.067% of the pot from
+  equilibrium (the single-raised pots 0.111, the 3bet pots 0.030), 0.150% at worst (none over), 28.84 MB of entries
+  and 96.12 MB of turn files (~80 process-hours: 82 s a single-raised entry, 18 s a 3bet pot's); 50bb's six 3,312
+  entries, 203 iterations on average, 0.056% of the pot, 0.150% at worst (none over), 12.43 MB of entries and 37.00 MB
+  of turn files (~20 process-hours, 21 s an entry). 200bb isn't built (230 of its 6,072 entries so far, queued
+  behind the 6-max single-raised rebuild: Tree).
 * **Next for other games** (a plan, not built; `scripts/instant_coverage.py --players 2 --assume
   "srp_sb_bb_2max=552,turns" --candidate ...`, over the heads-up open's 552 as first built, on
   the old charts): heads-up's limped pot (the
@@ -3985,7 +4013,10 @@ The commonest flop decisions come from solves made offline (`gto/flop_library.py
   BTN vs BB is solved again with the river dealt on every flop (200-500 iterations, 300 on 94% of them; 0.10% of the
   pot from equilibrium on the median flop, 0.15 at most), its entries 9.24 MB where the blind ones were 6.78: they
   store 4.9 flop decisions on average where those stored 3.4 (more of the button's 33% bets and the raises after a
-  bet).
+  bet). CO vs BB too, with turn files (one-shot stage srp6, 2026-11-26 to 28, mostly one process: 300 iterations an
+  entry on average, 0.103% of the pot from equilibrium, 0.150% at worst, none over; ~81 s an entry, ~40
+  process-hours), its entries 7.30 MB where the blind ones were 5.57, its turn files 25.98 MB. `scripts/instant_coverage.py` (a 12-turn profile) at 100bb, before -> after: turn decisions from a stored turn 18.0 -> 27.3% (the HJ's and UTG's opens and the CO's flatted by the SB now read CO vs BB's turns, the nearest spot storing them), every decision at once 86.3 -> 87.1% precomputed, 94.8 -> 95.0% with the approximate reads. SB, HJ and UTG vs BB
+  are being solved the same way (the same stage, in that order); the five flatted opens stay blind.
   The entries solved blind before stay in the index until each is solved again: a spot lists them under its
   `old_tree` (`old_tree()`) and `old`, and the advisor reads each entry by its own tree. The answer's `precomputed`
   field (a badge on the page) says which spot and how many iterations;
@@ -4002,7 +4033,8 @@ The commonest flop decisions come from solves made offline (`gto/flop_library.py
   on Kc7d2h and 0.02 at most on the other three, of 100% 0.10 / 0.02 on KcTd6h and ~0 elsewhere. Each costs 32-43%
   more nodes, up to 66% more time and a rebuild of every entry, so the library keeps bets of 33/75% and a 50% raise.
 * **Turns** (`<spot>/<flop>.turn.bin` beside each entry, `encode_turns`, GTOTN1; written by the builds, shipped for
-  BTN vs BB, the 3bet pots, the heads-up open and the heads-up limped pot: 15,285 files, 224.7 MB): the flop solve's own turn strategies, for
+  BTN and CO vs BB, the 3bet pots, the heads-up open, the heads-up limped pot and the 40bb and 50bb spots: 26,424
+  files, 383.8 MB): the flop solve's own turn strategies, for
   an answer at once on the turn after a library flop (`FlopLibrary.turns`, `turn_node`; the advisor's approximate
   answer there, `instant_from_store`: Accuracy vs speed, "The turn after a library flop"). Per flop line that 1% or
   more of the hand pairs take to the turn (BTN vs BB on Kc7d2h: five lines, 66% of the pairs), the turn's first
@@ -4102,7 +4134,7 @@ KcTd9d and AcKdQd) ran to 23-73% of the pot after 1000 iterations, a regret sum 
 (fixed since) gone NaN, and were solved again with `GTO_CORE=0`: an entry the build leaves over `--target` at
 `--max-iters` is worth a second look.
 After changing the charts or the flop model, run it again (stale entries are re-solved). A spot on every flop is
-4.6-6.8 MB (SB vs BB's wide ranges 9.2): the test holds the library's entries (90.23 MB) under 150 MB. The five flatted opens on 552 (2760 entries, their callers'
+4.6-6.8 MB (SB vs BB's wide ranges 9.2): the test holds the library's entries (133.23 MB: the 40bb and 50bb spots 41.27) under 150 MB. The five flatted opens on 552 (2760 entries, their callers'
 ranges narrow) took 165 minutes on 7 processes, the BTN's flatted by the SB the slowest (its opens' wide range).
 
 ### Precomputed 3-way flop library

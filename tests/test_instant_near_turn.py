@@ -99,16 +99,22 @@ class TestNearTurnSpots(_Near):
         self.assertEqual(A._near_turn_spots(lib, HAND[0]), [])
 
     def test_the_sites_library(self):
-        """The site's library: the flatted single-raised opens in position read the BTN's (srp_btn_bb stores every
-        flop's turns); the opener out of position (no such spot stores turns) and the 3bet pots (their stored turns
-        give up more than the turn's live solve does at 50 iterations: NEAR_TURN_RAISES) read nothing else."""
+        """The site's library: the single-raised opens in position the BB or the SB defends read the nearest spot
+        storing every flop's turns: HJ and UTG vs BB and the CO's open flatted by the SB CO vs BB's (since 2026-11-29),
+        then BTN vs BB's; the BTN's flatted by the SB BTN vs BB's first. A spot storing its own (BTN and CO vs BB), the
+        opener out of position (no such spot stores turns) and the 3bet pots (their stored turns give up more than the
+        turn's live solve does at 50 iterations: NEAR_TURN_RAISES) read nothing else."""
         lib = fl.default_library()
         if lib is None or "srp_btn_bb" not in {s["id"] for s in lib.index()["spots"]}:
             self.skipTest("no library")
         ids = lambda sid: [s["id"] for s in A._near_turn_spots(lib, sid)]
-        for sid in ("srp_co_bb", "srp_hj_bb", "srp_utg_bb", "srp_btn_sb", "srp_co_sb"):
-            self.assertEqual(ids(sid)[:1], ["srp_btn_bb"], sid)
-        for sid in ("srp_btn_bb", "srp_hj_co", "srp_sb_bb", "3bp_bb_btn", "3bp_btn_co"):
+        co = next(s for s in lib.index()["spots"] if s["id"] == "srp_co_bb").get("turns") is True
+        first = "srp_co_bb" if co else "srp_btn_bb"
+        for sid, want in (("srp_hj_bb", first), ("srp_utg_bb", first), ("srp_co_sb", first),
+                          ("srp_btn_sb", "srp_btn_bb")):
+            order = [want] + (["srp_btn_bb" if want == "srp_co_bb" else "srp_co_bb"] if co else [])
+            self.assertEqual(ids(sid)[:len(order)], order, sid)
+        for sid in ("srp_btn_bb", "srp_hj_co", "srp_sb_bb", "3bp_bb_btn", "3bp_btn_co") + (("srp_co_bb",) if co else ()):
             self.assertEqual(ids(sid), [], sid)
 
 
