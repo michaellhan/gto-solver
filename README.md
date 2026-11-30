@@ -1950,6 +1950,26 @@ identical trees and ranges (BTN open vs BB call, K72r runouts):
   flop, below). (BB vs CO's own turn files gave up 0.172 / 0.388 here against the live solve's 0.052 / 0.054 at 50
   iterations, where CO vs HJ's beat it: worth a look for the 3bet pots' re-solves.)
 
+  Since CO vs BB's own turn files (2026-11-29, Tree) the HJ's and UTG's opens the BB calls, the CO's flatted by the SB
+  and the bigger tables' early opens read CO vs BB's file, now the nearest spot storing turns (`_near_turn_spots`),
+  where they read BTN vs BB's. The same turns read off each (`--src`: six flops a pot, its two most-reached lines, one
+  card; on the Mac mini, one thread; first to act / in position after a check, mean (worst); unseen first / after a
+  check):
+
+  | pot | off CO vs BB | unseen | off BTN vs BB (before) | unseen | the live solve at 50 iterations |
+  |---|---|---|---|---|---|
+  | CO vs BB, its own file (the floor) | 0.097 (0.23) / 0.051 (0.27) | 0.01 / 0.02 | | | 0.075 / 0.057 |
+  | HJ vs BB | 0.077 (0.35) / 0.107 (0.47) | 0.04 / 0.09 | 0.115 (0.35) / 0.135 (0.45) | 0.05 / 0.15 | 0.093 / 0.067 |
+  | UTG vs BB | 0.104 (0.39) / 0.113 (0.37) | 0.05 / 0.10 | 0.140 (0.47) / 0.179 (0.53) | 0.08 / 0.17 | 0.117 / 0.077 |
+  | CO vs SB (11 turns) | 0.071 (0.28) / 0.161 (0.44) | 0.17 / 0.16 | 0.038 (0.11) / 0.195 (0.63) | 0.15 / 0.21 | 0.115 / 0.105 |
+  | 8-max LJ vs BB (UTG vs BB's entry) | 0.102 (0.30) / 0.158 (0.53) | 0.04 / 0.10 | 0.161 (0.51) / 0.219 (0.61) | 0.10 / 0.17 | 0.093 / 0.067 |
+  | 9-max UTG vs BB (UTG vs BB's entry) | 0.185 (0.48) / 0.076 (0.40) | 0.06 / 0.10 | 0.225 (0.60) / 0.112 (0.44) | 0.11 / 0.17 | 0.069 / 0.059 |
+
+  CO vs BB's file gives up 18-37% less than BTN vs BB's for the early opens, at both nodes, and holds
+  more of the reach (4-6% off it first to act, 9-10% after a check, against 5-11% and 15-17%); HJ vs BB's first
+  decision now gives up less than the live solve's 50th iteration (0.077 against 0.093). The CO's open flatted by the
+  SB is about even (worse first to act, 0.071 against 0.038; better after a check, 0.161 against 0.195).
+
   `scripts/instant_coverage.py` counts it (as "+approx": the hands the near file holds, 89% of the decisions by the
   bench's unseen), and now also counts the turns and rivers answered approximately at once off the street before's
   live solve (instant_from_prev: every turn after a flop not read off a library entry, every heads-up river; the

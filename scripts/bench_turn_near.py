@@ -21,6 +21,7 @@ One JSON line a (case, flop, line, turn) to OUT; resumable.
 
     python scripts/bench_turn_near.py OUT.jsonl --cases 6max_co_bb,8max_co_bb --n 6
     python scripts/bench_turn_near.py OUT.jsonl --report
+    python scripts/bench_turn_near.py OUT_CO.jsonl --cases 6max_hj_bb,6max_utg_bb --src srp_co_bb   (another source)
 """
 from __future__ import annotations
 import argparse
@@ -66,9 +67,11 @@ CASES = {
 RANKS = "23456789TJQKA"
 
 
-def case_setup(lib, case):
-    """(setup, the library spot the advisor reads the case's flop off, borrow dict or None, the source spot)."""
-    tag, line, src = CASES[case]
+def case_setup(lib, case, src=None):
+    """(setup, the library spot the advisor reads the case's flop off, borrow dict or None, the source spot: src, else
+    the case's own)."""
+    tag, line, own_src = CASES[case]
+    src = src or own_src
     fmt = fl.Format.parse(tag)
     s = fl.spot_setup(line, fmt.players, fmt.stack, fmt.ante, fmt.straddle)
     spots = {x["id"]: x for x in lib.index()["spots"]}
@@ -200,7 +203,7 @@ def run(a):
             r = json.loads(x)
             done.add((r["case"], r["flop"], r["line"], r["turn"]))
     for case in a.cases.split(","):
-        s, sp, borrow, src = case_setup(lib, case)
+        s, sp, borrow, src = case_setup(lib, case, a.src)
         if sp is None:
             print(case, "no library spot", file=sys.stderr)
             continue
@@ -292,6 +295,8 @@ def main(argv=None):
     ap.add_argument("--cards", type=int, default=1, help="turn cards a line")
     ap.add_argument("--iters", type=int, default=300)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--src", help="read every case off this spot's turn files instead of its own source (one OUT a "
+                                  "source: a row's key leaves the source out)")
     ap.add_argument("--report", action="store_true")
     a = ap.parse_args(argv)
     report(a) if a.report else run(a)
