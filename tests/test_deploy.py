@@ -28,6 +28,7 @@ class TestPublish(unittest.TestCase):
         self.work = tmp.name
         self.bare = os.path.join(tmp.name, "site.git")
         git("init", "-q", "--bare", "-b", "main", self.bare)
+        git("config", "uploadpack.allowFilter", "true", cwd=self.bare)    # (GitHub's does: deploy.sh's clone filters)
         self.url = "file://" + self.bare
         other = self.rival = os.path.join(tmp.name, "rival")
         git("clone", "-q", self.url, other)
@@ -40,7 +41,9 @@ class TestPublish(unittest.TestCase):
         git("push", "-q", "origin", "main", cwd=other)
         self.page = "new page\n"
         self.site = os.path.join(tmp.name, "site")
-        git("clone", "-q", "--depth", "1", self.url, self.site)    # as deploy.sh's gh repo clone
+        # as deploy.sh's gh repo clone: the last commit, gto-solver/ checked out, the rest (lizard/) left on the remote
+        git("clone", "-q", "--depth", "1", "--filter=blob:none", "--sparse", self.url, self.site)
+        git("sparse-checkout", "set", "gto-solver", cwd=self.site)
         with open(os.path.join(ROOT, "scripts", "deploy.sh")) as f:
             self.publish = f.read().split('cd "$WORK/site"\n')[-1]
 
@@ -104,6 +107,28 @@ class TestPublish(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("nothing was published", r.stderr)
         self.assertEqual(git("rev-parse", "main", cwd=self.bare), won)
+
+
+class TestCleanup(unittest.TestCase):
+    """deploy.sh's temporary WORK (the site and library clones, ~0.6 GB) is removed on the way out, done or failed."""
+
+    def run_deploy(self, **env):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        r = subprocess.run([os.path.join(ROOT, "scripts", "deploy.sh")], env=dict(ENV, TMPDIR=tmp.name, DRY_RUN="1", **env),
+                           capture_output=True, text=True)
+        return r, os.listdir(tmp.name)
+
+    def test_done(self):
+        r, left = self.run_deploy(SKIP_CHECKS="1")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(left, [])
+
+    def test_failed(self):
+        r, left = self.run_deploy(PYTHON="false")    # the unit tests fail twice: the deploy stops
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("unit tests failed twice", r.stderr)
+        self.assertEqual(left, [])
 
 
 if __name__ == "__main__":

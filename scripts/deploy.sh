@@ -6,7 +6,14 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 # BUILD_ONLY=<dir> builds the site into <dir>/site/gto-solver (as published: stamped versions, each view's URL) and
 # stops there, without the checks, cloning or pushing: to try the static site locally, e.g.
 #   BUILD_ONLY=/tmp/gto scripts/deploy.sh && python3 -m http.server -d /tmp/gto/site 8000   (then /gto-solver/hands/)
-if [ -n "${BUILD_ONLY:-}" ]; then WORK="$BUILD_ONLY"; SKIP_CHECKS=1; mkdir -p "$WORK/site"; else WORK="$(mktemp -d)"; fi
+# Otherwise WORK is a temporary directory, removed on the way out (the site and library clones are ~0.6 GB: left behind,
+# each deploy filled the disk a little more); a failed run keeps only what's left there besides them (the sanity report).
+cleanup() {
+  local st=$?
+  cd /
+  if [ "$st" = 0 ]; then rm -rf "$WORK"; else rm -rf "$WORK/site" "$WORK/library"; rmdir "$WORK" 2>/dev/null || true; fi
+}
+if [ -n "${BUILD_ONLY:-}" ]; then WORK="$BUILD_ONLY"; SKIP_CHECKS=1; mkdir -p "$WORK/site"; else WORK="$(mktemp -d "${TMPDIR:-/tmp}/gto-deploy.XXXXXX")"; trap cleanup EXIT; fi
 # Published from an up-to-date checkout only: one behind origin/main would take back what was deployed since.
 if [ -z "${BUILD_ONLY:-}" ] && [ "${DRY_RUN:-0}" != "1" ]; then
   git -C "$HERE" fetch -q origin main
@@ -59,7 +66,13 @@ if [ "${DRY_RUN:-0}" = "1" ]; then
   exit 0
 fi
 
-if [ -z "${BUILD_ONLY:-}" ]; then gh repo clone michaellhan/michaellhan.github.io "$WORK/site" -- -q --depth 1; fi
+# Only gto-solver/ (and the root's files) of the site's last commit: its other folders' files are left on GitHub
+# (--filter=blob:none --sparse; the whole site was a 2.4 GB clone, this one ~7 MB in about 2 s). git add -A below sees
+# only gto-solver/, and the commit keeps every other folder as it was.
+if [ -z "${BUILD_ONLY:-}" ]; then
+  gh repo clone michaellhan/michaellhan.github.io "$WORK/site" -- -q --depth 1 --filter=blob:none --sparse
+  git -C "$WORK/site" sparse-checkout set gto-solver
+fi
 rm -rf "$WORK/site/gto-solver"
 mkdir -p "$WORK/site/gto-solver/gto"
 cp "$HERE/gto/static/index.html" "$HERE/gto/static/worker.js" "$HERE/gto/static/store.js" "$HERE/gto/static/sw.js" "$HERE/gto/static/health.json" "$WORK/site/gto-solver/"
@@ -118,7 +131,7 @@ git add -A
 if git diff --cached --quiet; then echo "Site already up to date."; exit 0; fi
 git commit -q -m "gto-solver: deploy $(cd "$HERE" && git rev-parse --short HEAD)"
 # Lizard's deploys push to the same repo: a push that lost the race goes on top of what won, once, and is never forced.
-# (The depth-1 clone is enough: the fetch brings what's new down to the commit it was cloned at.) A conflict, or losing
+# (The depth-1, sparse clone is enough: the fetch brings what's new down to the commit it was cloned at.) A conflict, or losing
 # again, stops here with nothing published. So does another deploy of gto-solver/ itself, conflict or not: a rebase that
 # went through would publish its worker with this page, a mix neither built. Only what's outside gto-solver/ is replayed over.
 BUILT="$(git rev-parse HEAD:gto-solver)"
