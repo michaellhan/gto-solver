@@ -4503,6 +4503,21 @@ their products batched: `core.LEAF_ROWS_BLAS`).
   sizes don't close the rest (as heads-up, a second size takes bets from the small one); playing the river with its
   card (heads-up, per combo, seven flops) bets 3 points more (64% against 60%); the ranges are worth 6 points 3-way;
   rake (5%, 3bb cap) and a 75% turn and river size moved a flop by 0-4 points.
+* A 3-way flop that goes heads-up before your first decision on it (the first player bets, the second folds, you
+  are last) had no solve to read the bet through, since no advice of yours on that street made one, so the betting rules
+  read it. Now a 3-way solve from the street's start reads it (`advisor.MW_TURNED_HU`, `_mw_walk` with `turned_hu`;
+  prior_budget, followed by advisor.trust_of as above), and a line it takes with under RARE_LINE of the bettor's
+  range stays the rules', as heads-up. Single-raised flops the 3-way library holds already read their stored lines.
+  `scripts/bench_mw_turned_hu.py` (three 3bet and 4bet pots, four flops, a third and three quarters of the pot) measures
+  the bettor's range against the walk through a 2000-iteration Accurate solve. On the 8 lines that solve takes commonly
+  (the 3bettor's 33% c-bet), the total variation distance is 0.363 by the rules, 0.250 through Fast's game at 50
+  iterations and 0.093 through Accurate's at 250, with the walk closer on every line. Native Fast's 2.5 s reach 36-64
+  iterations in these 3bet pots (1.9-5.2% of the pot from equilibrium, followed 0-70%) and Accurate's 12 s 183-303
+  (0.08-0.18%). The other 16 lines (the 75% c-bets, and every lead into the 4bettor) are rare in the long solve and
+  stay the rules'. The hand that asked: 8-handed, UTG opens, UTG1 3bets, LJ calls, BTN 4bets 9sTc to 27.5, UTG and
+  UTG1 call, UTG leads 50 into 91.5 on 8hThAc and UTG1 folds. The solve checks 99.8% there, so the lead stays the
+  rules' (sets and a few others) and the answer stays all-in. Such a spot's answer takes the prior budget longer
+  (0.6 -> 3.0 s natively at Fast).
 * A rule-narrowed line under `MIN_LINE_COMBOS` (`pf.thin_line`) is an estimate, filled with the rest of the street's
   range, and a call or fold facing a big bet can turn on it (Your cards stay out of everyone's range, in Accuracy vs
   speed). Filling it to 8 combos in the line's own shape does no better: `scripts/bench_thin_lines.py`, 227 thin lines

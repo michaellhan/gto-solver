@@ -301,6 +301,12 @@ ROOT_RAISE_EQ = 0.65  # multiway, 4+ players facing a bet and a call: the trials
                    # a call 0.65 gives up 1.49% of the pot to the solve's mix where none gave up 1.89% (0.55: 2.08,
                    # 0.6: 1.65, 0.7: 1.49); facing a lone bet any bar did worse (0.57 -> 0.64-0.70), so it isn't used there
 RARE_LINE = 0.10    # heads-up: widen the villain's range when the solve takes their line less often than this
+# A 3-way street that goes heads-up before your first decision on it (a bet and a fold in front of you): its actions
+# so far are read through a 3-way solve from the street's start (Advisor._mw_walk turned_hu, prior_budget), where the
+# betting rules alone read them before, since no advice of yours on that street made a solve to walk. A line that solve
+# takes with under RARE_LINE of the player's range stays the rules', as heads-up. (Advisor.mw_prior_solve, the same
+# solve for an earlier street, stays off: README, 3-way pots.)
+MW_TURNED_HU = True
 # Heads-up, an earlier street: the play after a rare line (the line itself read by the rules, RARE_LINE) is that street
 # solved again from the node, against the range the rules give the line (Advisor._rare_resolver, prior_budget), not read
 # off the street's own solve, which barely reaches the node and plays it against the sliver of a range it takes there.
@@ -5353,8 +5359,12 @@ class Advisor:
             # (exploit mode's arguments only when it is on: tests stand in for _mw_walk with its GTO signature)
             mw_pool = {"pool": True, "committed": [q for q in st.players_start if q != hero
                                                    and _committed(q, rep[1:rep.index(st)])]} if pool else {}
+            # (the current street gone heads-up before your turn on it: its 3-way actions so far through a solve
+            # from its start, which no advice of yours on it made, where the rules alone read them before)
+            hu_now = {"turned_hu": True} if MW_TURNED_HU and st is cur and len(cur.active) == 2 \
+                and len(st.players_start) == 3 and not getattr(self, "_quick", False) else {}
             if not (_mw_walks(st) and self._mw_walk(ranges, before, board, st, stk, hero, hole, streets, notes,
-                                                    current=st is cur, **mw_pool)) and st.actions:
+                                                    current=st is cur, **mw_pool, **hu_now)) and st.actions:
                 by_rules.append(st.name)
             # (a line the rules leave nearly face-up is filled out as heads-up streets are: a 3bet pot's turn
             # pot-sized bet into two kept 1.9 combos, and heads-up on the river the check left 0.5, where
@@ -7283,7 +7293,7 @@ class Advisor:
         return out
 
     def _mw_walk(self, ranges, before, board, st: StreetState, stk, hero, hole, streets, notes, current=False,
-                 pool=False, committed=()) -> bool:
+                 pool=False, committed=(), turned_hu=False) -> bool:
         """Narrow the ranges (in place, already narrowed by the rules) through a 3-way street's or a 4-way flop's solve
         (_mw_walks): the latest one your advice on the street came from (its root's ranges are the rules' up to there),
         else, for an earlier 3-way street the speed solves (mw_solve_streets) when mw_prior_solve is on, one from the
@@ -7295,7 +7305,10 @@ class Advisor:
         tree has no raise but the root's), or on a 4-way flop a bet is too far over its size (_mw_off_size) or the
         street so far is all checks (MW4_WALK_CHECKS). `pool` (exploit mode): the other players' actions are read off the
         pool's strategy (exploit.MWPoolLock; `committed` as there), not the equilibrium's, as heads-up streets are, in a
-        solve this answer ran (not the 3-way library's stored lines)."""
+        solve this answer ran (not the 3-way library's stored lines). `turned_hu`: the current street, 3-way at its start
+        and heads-up now with no advice of yours on it yet (MW_TURNED_HU), is solved from its start too (prior_budget),
+        mw_prior_solve or not; there a line the solve takes with under RARE_LINE of its player's range is the rules', as
+        heads-up."""
         from . import multiway_solver as MW
         acts = list(streets.get(st.name) or [])
         bk = board[:{"flop": 3, "turn": 4, "river": 5}[st.name]]
@@ -7315,8 +7328,8 @@ class Advisor:
                 hit, k, src = (lib, [p for p in st.order if p in st.players_start], lib.exploitability()), 0, \
                     "the precomputed 3-way solve"
         if hit is None:
-            if current or not self.mw_prior_solve or st.name not in self.mw_solve_streets \
-                    or len(st.players_start) != 3:
+            if current and not turned_hu or not (self.mw_prior_solve or turned_hu) \
+                    or st.name not in self.mw_solve_streets or len(st.players_start) != 3:
                 return False
             hit, k = self._mw_street_solve(bk, before, st, stk), 0
             src = "a solve from the street's start"
@@ -7353,6 +7366,11 @@ class Advisor:
                 return False
             sg = node.avg_strategy()
             sg = (sg if lock is None else lock(node, sg, R[p][None]))[0][i].astype(np.float64)
+            if turned_hu and (R[p] * sg).sum() < RARE_LINE * max(float(R[p].sum()), 1e-12):
+                notes.append(f"{st.name}: the 3-way solve from the street's start takes {a['pos']}'s {a['action']} with "
+                             f"{(R[p] * sg).sum() / max(float(R[p].sum()), 1e-12) * 100:.1f}% of their range, so the "
+                             f"betting rules read it")
+                return False
             R[p] = R[p] * ((1.0 - self.prior_smoothing) * sg + self.prior_smoothing / len(node.names))
             node = node.children[i]
         for p, pos in enumerate(players):
