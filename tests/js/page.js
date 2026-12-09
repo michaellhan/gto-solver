@@ -220,7 +220,7 @@ function loadPage(opts = {}) {
     },
     Worker: FakeWorker,
     CSS: { escape: (s) => String(s).replace(/["\\]/g, "\\$&") },
-    btoa, atob,
+    btoa, atob, URLSearchParams,
     prompt: (msg, text) => { clipboard.prompts.push(text); return null; },
   };
   ctx.window = ctx;

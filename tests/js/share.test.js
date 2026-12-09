@@ -259,3 +259,29 @@ test("Copy hand copies the text and says so", async () => {
   await flush();
 });
 
+
+// Open in Lizard: the spot in Lizard's Study URL (lizard web/src/features/study/studyState.ts toSearch, setup.ts)
+test("Open in Lizard links the spot on the table to Lizard's Study, with your cards and the table's setup", async () => {
+  const p = loadPage();
+  await p.ready();
+  p.S = { ...state({ players: 6, hero: "BTN", cards: ["Ks", "Kd", "7d", "2s", "5s"], preflop: acts("UTG f, HJ f, CO r2.5, BTN c, SB f, BB c"),
+    flop: acts("BB x, CO b3") }), stack: 150, stacks: { BB: 80 }, ante: 0.1, rake: 5, rakeCap: 3, ranges: { CO: "22+,A2s+" }, sizes: { flop: [33, 75] } };
+  const url = p.run("lizardLink()");
+  assert.match(url, /^\/lizard\/study\?/);
+  const q = new URLSearchParams(url.slice(url.indexOf("?") + 1));
+  assert.deepEqual(Object.fromEntries(q), { p: "6", s: "150", pre: "UTG:f,HJ:f,CO:r2.5,BTN:c,SB:f,BB:c", b: "7d2s5s", flop: "BB:x,CO:b3",
+    stacks: "BB:80", "sz.flop": "33,75", rake: "5", cap: "3", ante: "0.1", "rg.CO": "22+,A2s+", hand: "KsKd" });
+  // a straddle, an all-in, no cards yet, nothing else set
+  p.S = state({ players: 3, hero: "BB", straddle: true, preflop: acts("BTN a") });
+  assert.equal(p.run("lizardLink()"), "/lizard/study?p=3&s=100&pre=BTN%3Aa&straddle=1");
+});
+
+test("Open in Lizard opens the link in a new tab", async () => {
+  const p = loadPage();
+  await p.ready();
+  const opened = [];
+  p.ctx.window.open = (u, t) => opened.push([u, t]);
+  p.S = state({ cards: ["Ah", "Kh"] });
+  p.click("toLizard");
+  assert.deepEqual(opened, [["/lizard/study?p=6&s=100&hand=AhKh", "_blank"]]);
+});

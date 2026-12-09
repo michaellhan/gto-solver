@@ -371,7 +371,7 @@
 <main class="app">
   <div class="col">
     <section id="pSetup">
-      <div class="setup"><span id="setupSum"></span><button class="link edit" id="setupEdit">Edit</button><button class="new" id="copyhand" title="Copy the hand so far as text: the table, your cards, each street's actions, and your decisions with the solver's answers">Copy hand</button><button class="new" id="newhand" data-cap="N">New hand</button></div>
+      <div class="setup"><span id="setupSum"></span><button class="link edit" id="setupEdit">Edit</button><button class="new" id="toLizard" title="Open this spot in Lizard's Study, which shows every player's range and strategy">Open in Lizard</button><button class="new" id="copyhand" title="Copy the hand so far as text: the table, your cards, each street's actions, and your decisions with the solver's answers">Copy hand</button><button class="new" id="newhand" data-cap="N">New hand</button></div>
       <div id="setupFull" class="panel" hidden>
         <div class="row setuprow">
           <span class="muted">Stakes</span>
@@ -2210,6 +2210,31 @@ const copyButton = (id, label, text) => {
 };
 copyButton("share", "Share", shareLink);
 copyButton("copyhand", "Copy hand", handText);
+// ---- Open in Lizard: the spot on the table (a review's decision while one is open) in Lizard's Study, where every
+// seat's range and strategy can be looked at. Lizard's URL (lizard web/src/features/study/studyState.ts toSearch, and
+// features/solve/setup.ts setupToParams): p, s, pre/flop/turn/river as POS:code lines, b, the setup's stacks, ante,
+// straddle, rake, cap, sizes and ranges, and hand (your two cards, marked in its grid). A tournament's prizes and the
+// Against setting aren't carried: Study shows the equilibrium.
+const LIZARD_STUDY = "/lizard/study";
+function lizardLink() {
+  const q = new URLSearchParams(), code = { fold: "f", call: "c", check: "x", "all-in": "a" };
+  const line = (acts) => acts.map(a => `${a.pos}:${a.action === "raise" ? "r" + a.to : a.action === "bet" ? "b" + a.to : code[a.action]}`).join(",");
+  q.set("p", S.players); q.set("s", S.stack);
+  if (S.actions.preflop.length) q.set("pre", line(S.actions.preflop));
+  const board = boardCards().join("");
+  if (board) q.set("b", board);
+  for (const s of ["flop", "turn", "river"]) if (S.actions[s].length) q.set(s, line(S.actions[s]));
+  const own = POS.filter(p => STACK(p) !== S.stack && STACK(p) <= 1000);
+  if (own.length) q.set("stacks", own.map(p => `${p}:${STACK(p)}`).join(","));
+  for (const k of SIZE_KEYS) if (S.sizes && S.sizes[k] && S.sizes[k].length) q.set(`sz.${k}`, S.sizes[k].join(","));
+  if (RAKE() && !TOURNEY() && !S.tournament) { q.set("rake", RAKE()); if (RAKE_CAP()) q.set("cap", RAKE_CAP()); }
+  if (ANTE() && ANTE() <= 1) q.set("ante", ANTE());
+  if (STRADDLER()) q.set("straddle", "1");
+  for (const [p, r] of Object.entries(OPP_RANGES() || {})) q.set(`rg.${p}`, r);
+  if (S.cards[0] && S.cards[1]) q.set("hand", S.cards[0] + S.cards[1]);
+  return LIZARD_STUDY + "?" + q.toString();
+}
+document.getElementById("toLizard").onclick = () => window.open(lizardLink(), "_blank");
 function linkState() {   // the spot a #h= link carries (null if none), the hash cleared
   const m = location.hash.match(/#h=([A-Za-z0-9+/=]+)/);
   if (!m) return null;
@@ -2453,6 +2478,14 @@ if (!isolating) {
       pageStore.setRaw("gto-carry-notice", "1");
       said.push("Settings from your last hand no longer carry over, so this new hand starts without them.");
     }
+  }
+  // Stacks start at 100bb for everyone: a stack from the last session (a seat's own 20bb or 300bb, or the table's) is
+  // easy to miss in the setup line, so a hand not started yet drops it, in memory only as above, and says what it was.
+  const odd = STACKS_TEXT(), deep = S.stack !== 100 ? `${fmt(S.stack)}bb` : "";
+  if (blank && (odd || deep)) {
+    S.stack = 100; delete S.stacks; seatStacksOpen = false;
+    document.getElementById("stack").value = STAKES() ? amountOut(S.stack) : S.stack;
+    said.push(`Stacks reset to 100bb (last session: ${[deep && `${deep} table`, odd].filter(Boolean).join(", ")}).`);
   }
   if (said.length) toast(said.join(" "), null, 10000);
 }

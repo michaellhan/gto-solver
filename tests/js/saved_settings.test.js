@@ -377,15 +377,17 @@ test("a hand not started when the page loads drops them, with one notice; no rec
   assert.equal(p.storage.get("handreview"), raw);                  // (the frozen copy's: only what you enter here changes it)
   assert.equal(await p.run('GTOStore.ready.then(() => GTOStore.getRaw("handreview"))'), raw);
   for (const k of NOT_CARRIED) assert.equal(k in p.S, false, k);
-  assert.equal(p.S.stack, 80);                                     // (what has a control stays)
-  assert.equal(p.S.rake, 5);
+  assert.equal(p.S.stack, 100);                                    // (stacks start at 100bb for everyone)
+  assert.equal("stacks" in p.S, false);
+  assert.equal(p.S.rake, 5);                                       // (what has a control stays)
   assert.deepEqual(p.S.cards.slice(0, 2), ["Ah", "Kh"]);
   assert.match(p.byId("toast").innerHTML, /Settings from your last hand no longer carry over/);
   assert.equal(p.byId("toast").hidden, false);
   assert.equal(banner(p).hidden, true);
   assert.deepEqual(await p.hands(), []);
   const again = await storePage({ storage: Object.fromEntries(p.storage), indexedDB: p.ctx.indexedDB });
-  assert.equal(again.byId("toast").innerHTML, "");                 // (once, though handreview still holds them)
+  assert.doesNotMatch(again.byId("toast").innerHTML, /no longer carry/);   // (once, though handreview still holds them)
+  assert.match(again.byId("toast").innerHTML, /Stacks reset to 100bb/);    // (the stacks are said each time: they're reset each time)
   assert.equal(again.storage.get("handreview"), raw);
   for (const k of NOT_CARRIED) assert.equal(k in again.S, false, k);
   again.run('document.getElementById("seats").children[0].onclick()');   // (the first thing entered here saves the hand without them)
@@ -495,4 +497,27 @@ test("the setup line says tournament for one, and nothing for a cash game; My ha
   assert.equal(game({ bounty: { fmt: "ko", all: 5 } }), "6-handed, 100bb, tournament settings");
   assert.equal(game({ locks: { BB: LOCK } }), "6-handed, 100bb, custom settings");
   assert.equal(game(ALL), "6-handed, 80bb, 0.25 ante, straddle, tournament settings, custom settings");
+});
+
+test("stacks start at 100bb for everyone when the page loads a hand not started, and the toast says what they were", async () => {
+  const p = loadPage({ storage: { handreview: JSON.stringify({ ...state({}), stack: 300, stacks: { CO: 20 } }) } });
+  await p.ready();
+  assert.equal(p.S.stack, 100);
+  assert.equal("stacks" in p.S, false);
+  assert.equal(p.run("UNEQUAL()"), false);
+  assert.equal(p.byId("stack").value, 100);
+  assert.match(p.byId("toast").innerHTML, /Stacks reset to 100bb \(last session: 300bb table, CO 20\)/);
+  // one already at 100bb goes without a word
+  const quiet = loadPage({ storage: { handreview: JSON.stringify(state({})) } });
+  await quiet.ready();
+  assert.equal(quiet.byId("toast").innerHTML, "");
+});
+
+test("a hand in progress keeps its stacks when the page loads: they're part of the hand", async () => {
+  const st = { ...state({ cards: ["Ah", "Kh"], preflop: acts("UTG f, HJ r2.5") }), stack: 60, stacks: { BB: 20 } };
+  const p = loadPage({ storage: { handreview: JSON.stringify(st) } });
+  await p.ready();
+  assert.equal(p.S.stack, 60);
+  assert.deepEqual(j(p.S.stacks), { BB: 20 });
+  assert.doesNotMatch(p.byId("toast").innerHTML, /Stacks reset/);
 });
