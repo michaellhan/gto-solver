@@ -142,5 +142,7 @@ test("the route table is the one gto/routes.py reads, and deploy.sh writes each 
   assert.ok(stamped < deploy.indexOf('/scripts/deploy_library.sh"'), "the library is published before the versions are stamped: a stamp that fails would leave it published");
   const lib = deploy.indexOf('const LIB_BASE = "../gto-solver-library/"');   // (the library's own site, scripts/deploy_library.sh)
   assert.ok(lib > 0 && lib < gen, "LIB_BASE isn't stamped before the routes' pages are copied");
-  assert.ok(gen < deploy.indexOf("git add -A"));
+  // (the command, not a comment that names it: deploy.sh's notes on its sparse clone mention git add -A first)
+  const add = deploy.search(/^git add -A/m);
+  assert.ok(add > 0 && gen < add, "deploy.sh commits before the routes' pages are written");
 });
