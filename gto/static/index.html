@@ -94,7 +94,10 @@
   #straddleBox { display: inline-flex; align-items: center; gap: 4px; }
   #seatStackIns { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px 8px; flex: 1; } #seatStackIns label { font-size: 12px; white-space: nowrap; display: flex; gap: 4px; align-items: center; justify-content: flex-end; } #seatStackIns input { width: 62px; padding-left: 6px; padding-right: 4px; }
   /* the setup line: what the hand is, Edit opens its controls */
-  .setup { display: flex; align-items: center; gap: 8px; min-height: 38px; color: var(--muted); }
+  .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; color: var(--muted); }
+  /* (the summary keeps a readable width: past it the buttons go to the next line, rather than squeeze it a word a line) */
+  #setupSum { flex: 1 1 20em; min-width: 0; }
+  .setup .setupBtns { display: flex; gap: 8px; margin-left: auto; flex: none; }   /* (the three go to the next line together) */
   .setup b { color: var(--text); font-weight: 600; }
   .setup .edit { color: var(--muted); font-size: inherit; padding: 4px; flex: none; }
   .setup .new { margin-left: auto; white-space: nowrap; flex: none; }
@@ -307,8 +310,9 @@
     .cell .lbl { left: 1px; top: 0; }
   }
   @media (max-width: 560px) {
-    .setup { flex-wrap: wrap; }
-    #setupSum { flex-basis: 100%; }   /* (the two buttons beside it left it a word a line) */
+    #setupSum { flex-basis: 12em; }   /* (Edit beside it; the buttons share the next line) */
+    .setup .setupBtns { flex: 1 1 100%; }
+    .setup .setupBtns .new { flex: 1 1 0; }
     .toast { flex-wrap: wrap; gap: 6px 14px; }
     .acts .usd small { display: none; }   /* ("Raise to $100" takes the button's two lines) */
     .pc { height: 30px; font-size: 11px; }
@@ -371,7 +375,7 @@
 <main class="app">
   <div class="col">
     <section id="pSetup">
-      <div class="setup"><span id="setupSum"></span><button class="link edit" id="setupEdit">Edit</button><button class="new" id="toLizard" title="Open this spot in Lizard's Study, which shows every player's range and strategy">Open in Lizard</button><button class="new" id="copyhand" title="Copy the hand so far as text: the table, your cards, each street's actions, and your decisions with the solver's answers">Copy hand</button><button class="new" id="newhand" data-cap="N">New hand</button></div>
+      <div class="setup"><span id="setupSum"></span><button class="link edit" id="setupEdit">Edit</button><span class="setupBtns"><button class="new" id="toLizard" title="Open this spot in Lizard's Study, which shows every player's range and strategy">Open in Lizard</button><button class="new" id="copyhand" title="Copy the hand so far as text: the table, your cards, each street's actions, and your decisions with the solver's answers">Copy hand</button><button class="new" id="newhand" data-cap="N">New hand</button></span></div>
       <div id="setupFull" class="panel" hidden>
         <div class="row setuprow">
           <span class="muted">Stakes</span>
