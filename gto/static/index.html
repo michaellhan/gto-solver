@@ -74,7 +74,10 @@
   .segment button:focus-visible { outline-offset: -2px; }
   .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .muted { color: var(--muted); }
-  .seats button { min-width: 46px; min-height: 0; padding: 5px 8px; }
+  /* the seats keep to one line and fill it, 9-handed too (BB wrapped to a line of its own): where they don't fit beside
+     their label they take the next line together */
+  .seats { flex-wrap: nowrap; gap: 4px; flex: 1 1 auto; }
+  .seats button { flex: 1 0 auto; min-width: 0; min-height: 0; padding: 5px 5px; }
   .segment { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--panel2); }
   .segment button { border: 0; border-radius: 0; min-width: 30px; min-height: 0; padding: 5px 10px; background: none; }
   .segment button + button { border-left: 1px solid var(--line); }
@@ -95,11 +98,9 @@
   #seatStackIns { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px 8px; flex: 1; } #seatStackIns label { font-size: 12px; white-space: nowrap; display: flex; gap: 4px; align-items: center; justify-content: flex-end; } #seatStackIns input { width: 62px; padding-left: 6px; padding-right: 4px; }
   /* the setup line: what the hand is, Edit opens its controls */
   .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; color: var(--muted); }
-  /* The buttons sit beside the summary while it keeps 14em (it wraps to a second line before that); with less room they
-     take the next line together and fill it, so no corner is left empty. (The summary's grow of 100 keeps the spare width
-     its own on a shared line; the buttons' 1 only counts on a line of their own.) */
-  #setupSum { flex: 100 1 14em; min-width: 0; }
-  .setup .setupBtns { display: flex; gap: 8px; flex: 1 0 auto; }
+  /* the summary has the whole first line; Edit and the buttons share the next, the buttons filling it */
+  #setupSum { flex: 1 1 100%; min-width: 0; }
+  .setup .setupBtns { display: flex; align-items: center; gap: 8px; flex: 1 1 100%; }
   .setup .setupBtns .new { flex: 1 0 auto; margin-left: 0; }
   .setup b { color: var(--text); font-weight: 600; }
   .setup .edit { color: var(--muted); font-size: inherit; padding: 4px; flex: none; }
@@ -313,9 +314,8 @@
     .cell .lbl { left: 1px; top: 0; }
   }
   @media (max-width: 560px) {
-    #setupSum { flex-basis: 12em; }   /* (Edit beside it; the buttons share the next line) */
-    .setup .setupBtns { flex: 1 1 100%; }
-    .setup .setupBtns .new { flex: 1 1 0; }   /* (equal widths) */
+    .setup .setupBtns .new { flex: 1 1 0; }
+    .seats { gap: 3px; } .seats button { padding: 5px 1px; }   /* (9 seats on one line of a phone) */
     .toast { flex-wrap: wrap; gap: 6px 14px; }
     .acts .usd small { display: none; }   /* ("Raise to $100" takes the button's two lines) */
     .pc { height: 30px; font-size: 11px; }
@@ -378,7 +378,7 @@
 <main class="app">
   <div class="col">
     <section id="pSetup">
-      <div class="setup"><span id="setupSum"></span><button class="link edit" id="setupEdit">Edit</button><span class="setupBtns"><button class="new" id="toLizard" title="Open this spot in Lizard's Study, which shows every player's range and strategy">Open in Lizard</button><button class="new" id="copyhand" title="Copy the hand so far as text: the table, your cards, each street's actions, and your decisions with the solver's answers">Copy hand</button><button class="new" id="newhand" data-cap="N">New hand</button></span></div>
+      <div class="setup"><span id="setupSum"></span><span class="setupBtns"><button class="link edit" id="setupEdit">Edit</button><button class="new" id="toLizard" title="Open this spot in Lizard's Study, which shows every player's range and strategy">Open in Lizard</button><button class="new" id="copyhand" title="Copy the hand so far as text: the table, your cards, each street's actions, and your decisions with the solver's answers">Copy hand</button><button class="new" id="newhand" data-cap="N">New hand</button></span></div>
       <div id="setupFull" class="panel" hidden>
         <div class="row setuprow">
           <span class="muted">Stakes</span>
