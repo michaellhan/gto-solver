@@ -95,9 +95,12 @@
   #seatStackIns { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px 8px; flex: 1; } #seatStackIns label { font-size: 12px; white-space: nowrap; display: flex; gap: 4px; align-items: center; justify-content: flex-end; } #seatStackIns input { width: 62px; padding-left: 6px; padding-right: 4px; }
   /* the setup line: what the hand is, Edit opens its controls */
   .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; color: var(--muted); }
-  /* (the summary keeps a readable width: past it the buttons go to the next line, rather than squeeze it a word a line) */
-  #setupSum { flex: 1 1 auto; min-width: 12em; }
-  .setup .setupBtns { display: flex; gap: 8px; margin-left: auto; flex: none; }   /* (the three go to the next line together) */
+  /* The buttons sit beside the summary while it keeps 14em (it wraps to a second line before that); with less room they
+     take the next line together and fill it, so no corner is left empty. (The summary's grow of 100 keeps the spare width
+     its own on a shared line; the buttons' 1 only counts on a line of their own.) */
+  #setupSum { flex: 100 1 14em; min-width: 0; }
+  .setup .setupBtns { display: flex; gap: 8px; flex: 1 0 auto; }
+  .setup .setupBtns .new { flex: 1 0 auto; margin-left: 0; }
   .setup b { color: var(--text); font-weight: 600; }
   .setup .edit { color: var(--muted); font-size: inherit; padding: 4px; flex: none; }
   .setup .new { margin-left: auto; white-space: nowrap; flex: none; }
@@ -246,7 +249,7 @@
   .key b { color: var(--text); font-weight: 600; }
   .meta { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
   .range { margin-top: 16px; }
-  .grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; margin-top: 8px; max-width: 560px; }
+  .grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; margin-top: 8px; max-width: 460px; }
   .grid .cell { aspect-ratio: 1; border-radius: 3px; position: relative; background: var(--panel2); overflow: hidden; font-size: 10px; cursor: pointer; padding: 0; border: 0; min-height: 0; }
   .cell .st { position: absolute; inset: 0; display: flex; }
   .cell .st i { display: block; height: 100%; background: var(--k); }
@@ -284,8 +287,7 @@
   /* ---- layout
      Two columns in one centred page that scrolls as a whole; a phone or a zoomed-in window gets one column. The
      action dock sticks to the bottom of the window whenever it would fall below it. */
-  /* (the left column grows with a wide window, 460px up to ~1070px, 645px at 1500px, and the page with it) */
-  .app { display: grid; grid-template-columns: minmax(0, clamp(460px, 43vw, 660px)) minmax(0, 1fr); gap: 16px; max-width: 1480px; margin: 0 auto; padding: 16px 20px max(32px, env(safe-area-inset-bottom)); align-items: start; }
+  .app { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 16px; max-width: 1120px; margin: 0 auto; padding: 16px 20px max(32px, env(safe-area-inset-bottom)); align-items: start; }
   .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .dock { position: -webkit-sticky; position: sticky; bottom: var(--kb); z-index: 5; }
   /* while a card is needed the deck is the input: it moves up under the setup and the dock stops floating */
@@ -313,7 +315,7 @@
   @media (max-width: 560px) {
     #setupSum { flex-basis: 12em; }   /* (Edit beside it; the buttons share the next line) */
     .setup .setupBtns { flex: 1 1 100%; }
-    .setup .setupBtns .new { flex: 1 1 0; }
+    .setup .setupBtns .new { flex: 1 1 0; }   /* (equal widths) */
     .toast { flex-wrap: wrap; gap: 6px 14px; }
     .acts .usd small { display: none; }   /* ("Raise to $100" takes the button's two lines) */
     .pc { height: 30px; font-size: 11px; }
