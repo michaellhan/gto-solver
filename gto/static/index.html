@@ -96,7 +96,7 @@
   /* the setup line: what the hand is, Edit opens its controls */
   .setup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 38px; color: var(--muted); }
   /* (the summary keeps a readable width: past it the buttons go to the next line, rather than squeeze it a word a line) */
-  #setupSum { flex: 1 1 20em; min-width: 0; }
+  #setupSum { flex: 1 1 auto; min-width: 12em; }
   .setup .setupBtns { display: flex; gap: 8px; margin-left: auto; flex: none; }   /* (the three go to the next line together) */
   .setup b { color: var(--text); font-weight: 600; }
   .setup .edit { color: var(--muted); font-size: inherit; padding: 4px; flex: none; }
@@ -246,7 +246,7 @@
   .key b { color: var(--text); font-weight: 600; }
   .meta { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
   .range { margin-top: 16px; }
-  .grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; margin-top: 8px; max-width: 460px; }
+  .grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; margin-top: 8px; max-width: 560px; }
   .grid .cell { aspect-ratio: 1; border-radius: 3px; position: relative; background: var(--panel2); overflow: hidden; font-size: 10px; cursor: pointer; padding: 0; border: 0; min-height: 0; }
   .cell .st { position: absolute; inset: 0; display: flex; }
   .cell .st i { display: block; height: 100%; background: var(--k); }
@@ -284,7 +284,8 @@
   /* ---- layout
      Two columns in one centred page that scrolls as a whole; a phone or a zoomed-in window gets one column. The
      action dock sticks to the bottom of the window whenever it would fall below it. */
-  .app { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 16px; max-width: 1120px; margin: 0 auto; padding: 16px 20px max(32px, env(safe-area-inset-bottom)); align-items: start; }
+  /* (the left column grows with a wide window, 460px up to ~1070px, 645px at 1500px, and the page with it) */
+  .app { display: grid; grid-template-columns: minmax(0, clamp(460px, 43vw, 660px)) minmax(0, 1fr); gap: 16px; max-width: 1480px; margin: 0 auto; padding: 16px 20px max(32px, env(safe-area-inset-bottom)); align-items: start; }
   .col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
   .dock { position: -webkit-sticky; position: sticky; bottom: var(--kb); z-index: 5; }
   /* while a card is needed the deck is the input: it moves up under the setup and the dock stops floating */
